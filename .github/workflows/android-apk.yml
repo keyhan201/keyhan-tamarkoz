@@ -68,15 +68,23 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: npm test --if-present
 
-      - name: Build web assets and sync Android project
+      - name: Build Android web assets and sync Android project
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          npm run build --if-present
-          if node -e "process.exit(require('./package.json').scripts?.['cap:sync'] ? 0 : 1)"; then
-            npm run cap:sync
+          set -euo pipefail
+          if [ -f vite.android.config.js ]; then
+            npx vite build --config vite.android.config.js
           else
-            npx --no-install cap sync android
+            echo "::error::vite.android.config.js is missing; refusing to package the browser-extension build as an Android app."
+            exit 1
           fi
+          if [ ! -f www/index.html ]; then
+            echo "::error::Android web build did not create www/index.html."
+            echo "Expected the dedicated Android build to generate the Capacitor webDir."
+            find . -maxdepth 3 -type f | sort | head -n 120
+            exit 1
+          fi
+          npx --no-install cap sync android
 
       - name: Android unit tests
         working-directory: ${{ env.PROJECT_DIR }}/android
